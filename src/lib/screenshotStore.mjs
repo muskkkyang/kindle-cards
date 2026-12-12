@@ -14,7 +14,21 @@ export function imageType(bytes) {
 
 export function validateAppearance(value) {
   const checks = {
-    font: (v) => ["sans", "serif", "mono"].includes(v),
+    font: (v) =>
+      [
+        "sans",
+        "serif",
+        "mono",
+        "kinghwa",
+        "wenkai",
+        "zhuque",
+        "source",
+        "huiwen",
+        "jinkai",
+        "xingkai",
+        "dongguan",
+        "iansui",
+      ].includes(v),
     fontScale: (v) => Number.isFinite(v) && v >= 0.8 && v <= 1.4,
     spacing: (v) => ["compact", "balanced", "airy"].includes(v),
     align: (v) => ["left", "center"].includes(v),
@@ -82,32 +96,32 @@ export function createScreenshotStore(directory) {
     queue = result.catch(() => {});
     return result;
   }
+  async function latest(id) {
+    const folder = path.join(directory, id);
+    const revisions = (await fs.readdir(folder))
+      .filter((n) => /^\d{12}\.json$/.test(n))
+      .sort()
+      .reverse();
+    for (const revision of revisions) {
+      try {
+        const item = JSON.parse(
+          await fs.readFile(path.join(folder, revision), "utf8"),
+        );
+        if (item.id !== id || !["png", "jpg"].includes(item.extension))
+          continue;
+        return item;
+      } catch {
+        /* A partial new revision must not hide a prior complete one. */
+      }
+    }
+  }
   async function list() {
     await fs.mkdir(directory, { recursive: true });
     const result = [];
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       if (!entry.isDirectory() || !/^[a-f0-9]{64}$/.test(entry.name)) continue;
-      const folder = path.join(directory, entry.name);
-      const revisions = (await fs.readdir(folder))
-        .filter((n) => /^\d{12}\.json$/.test(n))
-        .sort()
-        .reverse();
-      for (const revision of revisions) {
-        try {
-          const item = JSON.parse(
-            await fs.readFile(path.join(folder, revision), "utf8"),
-          );
-          if (
-            item.id !== entry.name ||
-            !["png", "jpg"].includes(item.extension)
-          )
-            continue;
-          result.push(item);
-          break;
-        } catch {
-          /* A partial new revision must not hide a prior complete one. */
-        }
-      }
+      const item = await latest(entry.name);
+      if (item) result.push(item);
     }
     return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
@@ -130,7 +144,9 @@ export function createScreenshotStore(directory) {
     list,
     async get(id) {
       if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("无效的截图编号。");
-      const item = (await list()).find((item) => item.id === id);
+      const item = await latest(id).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
       if (!item) throw new Error("截图不存在。");
       return item;
     },
@@ -147,7 +163,9 @@ export function createScreenshotStore(directory) {
           throw new Error("截图须小于 20 MB。");
         const extension = imageType(bytes);
         const id = createHash("sha256").update(bytes).digest("hex");
-        const current = (await list()).find((item) => item.id === id);
+        const current = await latest(id).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+        });
         if (current) {
           if (
             (sourceKey && !current.sourceKeys.includes(sourceKey)) ||

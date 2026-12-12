@@ -1,6 +1,17 @@
 import type { AppSettings, Memo } from "../types";
 
 export const cardFonts = {
+  kinghwa: '"KingHwa_OldSong","京華老宋体","SimSun",serif',
+  wenkai: '"LXGW WenKai","霞鹜文楷","KaiTi",serif',
+  zhuque: '"Zhuque Fangsong (technical preview)","朱雀仿宋","FangSong",serif',
+  source:
+    '"Source Han Serif CN Medium","思源宋体 CN Medium","Noto Serif SC",serif',
+  huiwen: '"Huiwen-mincho","汇文明朝体","SimSun",serif',
+  jinkai:
+    '"TsangerJinKai02","仓耳今楷02","TsangerJinKai02 W04","仓耳今楷02 W04","KaiTi",serif',
+  xingkai: '"FZXingKai-S04S","方正行楷简体","STXingkai",serif',
+  dongguan: '"STDongGuanTi","上图东观体","SimSun",serif',
+  iansui: '"Iansui","芫荽","KaiTi",serif',
   sans: '"Microsoft YaHei", "PingFang SC", sans-serif',
   serif: '"Noto Serif SC", "SimSun", serif',
   mono: '"Cascadia Code", "Consolas", "Microsoft YaHei", monospace',

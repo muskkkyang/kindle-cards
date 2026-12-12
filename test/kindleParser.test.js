@@ -121,7 +121,7 @@ test("merge updates an existing memo instead of appending duplicate drafts", () 
   assert.deepEqual(result.memos[0].tags, ["整理"]);
 });
 
-test("merge keeps a standalone note stable when its text is edited on Kindle", () => {
+test("distinct standalone notes at one location survive without assuming a revision relationship", () => {
   const existing = parseKindleClippings(`书（作者）
 - Your Note on Location 44 | Added on Tuesday, June 9, 2026 10:00:00 PM
 
@@ -135,11 +135,12 @@ test("merge keeps a standalone note stable when its text is edited on Kindle", (
 
   const result = mergeMemos(existing, incoming, "2026-06-24T00:00:00.000Z");
 
-  assert.equal(result.added, 0);
-  assert.equal(result.updated, 1);
-  assert.equal(result.memos.length, 1);
-  assert.equal(result.memos[0].comment, "第二版完整想法。");
-  assert.deepEqual(result.memos[0].tags, ["整理"]);
+  assert.equal(result.added, 1);
+  assert.deepEqual(
+    result.memos.map((x) => x.comment),
+    ["第一版想法。", "第二版完整想法。"],
+  );
+  assert.equal(mergeMemos(result.memos, incoming).added, 0);
 });
 
 test("parses CRLF input, full-width author brackets, and em-dash locations", () => {

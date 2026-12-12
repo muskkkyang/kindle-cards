@@ -1,3 +1,4 @@
+import { compactTitle } from "../lib/cardUtils";
 import { BookOpen, Grid2X2, List } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { groupBooks, uploadMedia } from "../lib/studio";
@@ -223,7 +224,7 @@ export function BookShelf({
                   <BookOpen size={28} aria-hidden="true" />
                 )}
                 <span>
-                  <strong>{book.title}</strong>
+                  <strong>{compactTitle(book.title)}</strong>
                   <small>{book.author || "作者未注明"}</small>
                 </span>
               </button>
@@ -248,7 +249,7 @@ export function BookShelf({
                 <BookOpen size={28} />
               </span>
             )}
-            <strong>{book.title}</strong>
+            <strong>{compactTitle(book.title)}</strong>
             <span>{book.author || "作者未注明"}</span>
             <small>{book.count} 条摘录</small>
           </button>

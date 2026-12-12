@@ -22,13 +22,14 @@ function digest(bytes) {
 }
 
 function jsonBytes(value) {
-  return Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
+  return Buffer.from(`${JSON.stringify(value)}\n`, "utf8");
 }
 
-function validMemos(value) {
+export function validMemos(value) {
   return (
     Array.isArray(value) &&
     value.length <= 20_000 &&
+    new Set(value.map((item) => item?.id)).size === value.length &&
     value.every(
       (memo) =>
         memo &&
@@ -39,7 +40,7 @@ function validMemos(value) {
   );
 }
 
-function validSettings(value) {
+export function validSettings(value) {
   if (!value || typeof value !== "object") return false;
   try {
     validateAppearance(value);
@@ -169,6 +170,11 @@ export async function createBackupArchive({
   });
   if (archive.length > MAX_BACKUP_BYTES)
     throw new Error("生成的备份包超过 256 MB。");
+  await restoreBackupArchive({
+    bytes: archive,
+    screenshotDirectory,
+    preview: true,
+  });
   return archive;
 }
 
@@ -182,7 +188,12 @@ function validManifest(value) {
   );
 }
 
-export async function restoreBackupArchive({ bytes, screenshotDirectory }) {
+export async function restoreBackupArchive({
+  bytes,
+  screenshotDirectory,
+  preview = false,
+  commit,
+}) {
   if (
     !Buffer.isBuffer(bytes) ||
     !bytes.length ||
@@ -241,7 +252,7 @@ export async function restoreBackupArchive({ bytes, screenshotDirectory }) {
       throw new Error("备份清单包含无效文件。");
     const fileLimit =
       item.path === "memos.json"
-        ? 30 * 1024 * 1024
+        ? 128 * 1024 * 1024
         : item.path.startsWith("media/")
           ? MAX_MEDIA_BYTES
           : item.path === "settings.json"
@@ -323,43 +334,63 @@ export async function restoreBackupArchive({ bytes, screenshotDirectory }) {
       if (error.code !== "ENOENT") throw error;
     }
   }
-  for (const [name, content] of media) {
-    await fs.mkdir(path.join(screenshotDirectory, "media"), {
-      recursive: true,
-    });
-    try {
-      await fs.writeFile(path.join(screenshotDirectory, name), content, {
-        flag: "wx",
+  if (preview)
+    return { memos, settings, manifest, screenshotCount: groups.size };
+  const created = [];
+  try {
+    for (const [name, content] of media) {
+      await fs.mkdir(path.join(screenshotDirectory, "media"), {
+        recursive: true,
       });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      try {
+        await fs.writeFile(path.join(screenshotDirectory, name), content, {
+          flag: "wx",
+        });
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        else continue;
+      }
+      created.push(path.join(screenshotDirectory, name));
     }
+    await fs.mkdir(screenshotDirectory, { recursive: true });
+    let screenshotsAdded = 0;
+    let screenshotsExisting = 0;
+    for (const [id, files] of groups) {
+      const destination = path.join(screenshotDirectory, id);
+      try {
+        await fs.access(destination);
+        screenshotsExisting += 1;
+        continue;
+      } catch {
+        // A missing screenshot is restored below without replacing current data.
+      }
+      const staging = await fs.mkdtemp(
+        path.join(screenshotDirectory, ".restore-"),
+      );
+      try {
+        for (const [name, content] of files)
+          await fs.writeFile(path.join(staging, name), content);
+        await fs.rename(staging, destination);
+        created.push(destination);
+        screenshotsAdded += 1;
+      } catch (error) {
+        await fs.rm(staging, { recursive: true, force: true });
+        if (error.code === "EEXIST") screenshotsExisting += 1;
+        else throw error;
+      }
+    }
+    const result = commit?.({ memos, settings });
+    return {
+      memos,
+      settings,
+      screenshotsAdded,
+      screenshotsExisting,
+      manifest,
+      result,
+    };
+  } catch (error) {
+    for (const file of created.reverse())
+      await fs.rm(file, { recursive: true, force: true });
+    throw error;
   }
-  await fs.mkdir(screenshotDirectory, { recursive: true });
-  let screenshotsAdded = 0;
-  let screenshotsExisting = 0;
-  for (const [id, files] of groups) {
-    const destination = path.join(screenshotDirectory, id);
-    try {
-      await fs.access(destination);
-      screenshotsExisting += 1;
-      continue;
-    } catch {
-      // A missing screenshot is restored below without replacing current data.
-    }
-    const staging = await fs.mkdtemp(
-      path.join(screenshotDirectory, ".restore-"),
-    );
-    try {
-      for (const [name, content] of files)
-        await fs.writeFile(path.join(staging, name), content);
-      await fs.rename(staging, destination);
-      screenshotsAdded += 1;
-    } catch (error) {
-      await fs.rm(staging, { recursive: true, force: true });
-      if (error.code === "EEXIST") screenshotsExisting += 1;
-      else throw error;
-    }
-  }
-  return { memos, settings, screenshotsAdded, screenshotsExisting, manifest };
 }

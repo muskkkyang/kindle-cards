@@ -2,6 +2,8 @@ export type MemoType = "highlight" | "note" | "bookmark";
 
 export type Memo = {
   id: string;
+  sourceId?: string;
+  sourceRecords?: string[];
   title: string;
   author: string;
   type?: MemoType;
@@ -26,7 +28,7 @@ export type MobileView = "library" | "studio";
 export type StatusTone = "neutral" | "working" | "success" | "error";
 
 export type CardAppearance = {
-  font?: "sans" | "serif" | "mono";
+  font?: keyof typeof import("./lib/studio").cardFonts;
   fontScale?: number;
   spacing?: "compact" | "balanced" | "airy";
   align?: "left" | "center";

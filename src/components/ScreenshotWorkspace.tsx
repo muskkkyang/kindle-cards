@@ -27,10 +27,12 @@ async function request(url: string, options?: RequestInit) {
 export function ScreenshotWorkspace({
   books,
   active,
+  onPendingChange,
   onCount,
 }: {
   books: string[];
   active: boolean;
+  onPendingChange?: (pending: boolean) => void;
   onCount: (count: number) => void;
 }) {
   const [items, setItems] = useState<Screenshot[]>([]);
@@ -41,6 +43,10 @@ export function ScreenshotWorkspace({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingPending, setEditingPending] = useState(false);
+  useEffect(
+    () => onPendingChange?.(busy || editingPending),
+    [busy, editingPending, onPendingChange],
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
   const pending = items.filter((item) => !item.imported);
@@ -52,8 +58,9 @@ export function ScreenshotWorkspace({
   }, [items.length, onCount]);
   useEffect(() => {
     let disposed = false;
+    let nextScan = 0;
     async function scan() {
-      if (document.hidden || inFlight.current) return;
+      if (Date.now() < nextScan || document.hidden || inFlight.current) return;
       inFlight.current = true;
       try {
         const result = await request("/api/screenshots/scan", {
@@ -61,6 +68,7 @@ export function ScreenshotWorkspace({
         });
         if (!disposed) {
           // A scan must not roll back metadata saved while that scan was running.
+          nextScan = Date.now() + (result.connected ? 5000 : 25000);
           const latest = await request("/api/screenshots");
           if (disposed) return;
           setItems(latest.items);
@@ -230,7 +238,7 @@ export function ScreenshotWorkspace({
                 aria-label={`编辑截图 ${item.name}`}
                 aria-pressed={current?.id === item.id}
               >
-                <img src={item.url} alt={item.name} />
+                <img loading="lazy" src={item.url} alt={item.name} />
                 <span>{item.edit.book || item.name}</span>
               </button>
             ))}

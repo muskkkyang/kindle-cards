@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardAppearance } from "../types";
-import { uploadMedia } from "../lib/studio";
+import { cardFonts, uploadMedia } from "../lib/studio";
 
+const readingFonts = {
+  kinghwa: "京華老宋体",
+  wenkai: "霞鹜文楷",
+  zhuque: "朱雀仿宋",
+  source: "思源宋体",
+  huiwen: "汇文明朝体",
+  jinkai: "仓耳今楷",
+  xingkai: "方正行楷",
+  dongguan: "上图东观体",
+  iansui: "芫荽",
+} as const;
 export function AppearanceControls({
   value,
   onChange,
@@ -22,6 +33,7 @@ export function AppearanceControls({
         <label>
           字体
           <select
+            style={{ fontFamily: cardFonts[value.font || "sans"] }}
             value={value.font || "sans"}
             onChange={(e) =>
               onChange({
@@ -29,6 +41,19 @@ export function AppearanceControls({
               })
             }
           >
+            <optgroup label="本机字库">
+              {Object.entries(readingFonts).map(([id, name]) => (
+                <option
+                  key={id}
+                  style={{
+                    fontFamily: cardFonts[id as keyof typeof readingFonts],
+                  }}
+                  value={id}
+                >
+                  {name}
+                </option>
+              ))}
+            </optgroup>
             <option value="sans">现代黑体</option>
             <option value="serif">阅读宋体</option>
             <option value="mono">等宽笔记</option>
@@ -111,6 +136,12 @@ export function AppearanceControls({
             使用纯色背景
           </button>
         )}
+      </div>
+      <div
+        className="fontSpecimen"
+        style={{ fontFamily: cardFonts[value.font || "sans"] }}
+      >
+        山光悦鸟性，潭影空人心。
       </div>
       {message && <p role="alert">{message}</p>}
     </details>

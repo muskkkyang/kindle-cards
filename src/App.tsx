@@ -1,3 +1,5 @@
+import { readingView } from "./lib/reading";
+import type { VaultClient } from "./lib/vaultClient";
 import { AppearanceControls } from "./components/AppearanceControls";
 import { BookShelf } from "./components/BookShelf";
 import { bookKey, groupBooks, mergeRestoredSettings } from "./lib/studio";
@@ -57,6 +59,24 @@ import type {
   Theme,
 } from "./types";
 
+const searchCache = new WeakMap<Memo, string>();
+function searchText(memo: Memo) {
+  let text = searchCache.get(memo);
+  if (text === undefined) {
+    text = [
+      memo.quote,
+      memo.comment,
+      memo.title,
+      memo.author,
+      ...memo.tags,
+      ...(memo.sourceRecords || []),
+    ]
+      .join(" ")
+      .toLocaleLowerCase("zh-CN");
+    searchCache.set(memo, text);
+  }
+  return text;
+}
 const EXPORT_PIXEL_RATIO = 3;
 const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
 const MAX_BATCH_EXPORT = 50;
@@ -100,7 +120,13 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-export function App() {
+export function App({ vault }: { vault?: VaultClient } = {}) {
+  const [saveStatus, setSaveStatus] = useState("");
+  const [screenPending, setScreenPending] = useState(false);
+  const restoring = useRef(false);
+  useEffect(() => vault?.listen(setSaveStatus), [vault]);
+  const [limit, setLimit] = useState(100);
+
   const [workspaceView, setWorkspaceView] = useState<
     "shelf" | "memos" | "screenshots"
   >("shelf");
@@ -108,8 +134,11 @@ export function App() {
   const [recentBookKeys, setRecentBookKeys] = useState<string[]>([]);
   const dataMenuRef = useRef<HTMLDetailsElement>(null);
   const [screenshotCount, setScreenshotCount] = useState(0);
-  const initialData = useMemo(() => loadMemos(), []);
-  const [memos, setMemos] = useState<Memo[]>(initialData.memos);
+  const initialData = useMemo(() => vault?.initial ?? loadMemos(), [vault]);
+  const [rawMemos, setMemos] = useState<Memo[]>(initialData.memos);
+  const [showRaw, setShowRaw] = useState(false);
+  const grouped = useMemo(() => readingView(rawMemos) as Memo[], [rawMemos]);
+  const memos = showRaw ? rawMemos : grouped;
   const [selectedId, setSelectedId] = useState(
     () => initialData.memos[0]?.id || "",
   );
@@ -117,7 +146,9 @@ export function App() {
   const [activeTag, setActiveTag] = useState("");
   const [activeBook, setActiveBook] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<AppSettings>(
+    () => vault?.settings ?? loadSettings(),
+  );
   const [status, setStatus] = useState<AppStatus>(() =>
     initialData.warning
       ? { tone: "error", text: initialData.warning }
@@ -126,6 +157,8 @@ export function App() {
   const [pasteText, setPasteText] = useState("");
   const [mobileView, setMobileView] = useState<MobileView>("library");
   const [isSyncing, setIsSyncing] = useState(false);
+  const cancelBatch = useRef(false);
+  const [batchProgress, setBatchProgress] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [isManagingData, setIsManagingData] = useState(false);
   const [didCopy, setDidCopy] = useState(false);
@@ -143,9 +176,9 @@ export function App() {
   const { template, theme, size } = settings;
 
   useEffect(() => {
-    const result = saveSettings(settings);
+    const result = vault ? vault.stage([], settings) : saveSettings(settings);
     if (!result.ok) setStatus({ tone: "error", text: result.message });
-  }, [settings]);
+  }, [settings, vault]);
 
   useEffect(
     () => () => {
@@ -156,6 +189,7 @@ export function App() {
   );
 
   useEffect(() => {
+    if (vault) return;
     function receiveExternalMemos(event: StorageEvent) {
       if (event.key !== STORAGE_KEY || event.newValue == null) return;
       const next = parseStoredMemos(event.newValue);
@@ -175,15 +209,19 @@ export function App() {
     }
     window.addEventListener("storage", receiveExternalMemos);
     return () => window.removeEventListener("storage", receiveExternalMemos);
-  }, []);
+  }, [vault]);
 
   useEffect(() => {
     let disposed = false;
     let activeController: AbortController | null = null;
 
+    let nextCheck = 0;
+    let delay = 5000;
     async function pollKindle() {
       if (
         disposed ||
+        restoring.current ||
+        Date.now() < nextCheck ||
         document.hidden ||
         syncInFlightRef.current ||
         initialData.warning
@@ -193,7 +231,7 @@ export function App() {
       activeController = new AbortController();
       const timeout = window.setTimeout(
         () => activeController?.abort(),
-        12_000,
+        20_000,
       );
 
       try {
@@ -201,14 +239,16 @@ export function App() {
           activeController.signal,
           lastKindleRevisionRef.current,
         );
-        if (disposed) return;
+        if (disposed || restoring.current) return;
 
         if (response.status === 404) {
+          nextCheck = Date.now() + delay;
+          delay = Math.min(30000, delay * 2);
           if (kindleWasConnectedRef.current !== false) {
             kindleWasConnectedRef.current = false;
             setStatus({
               tone: "neutral",
-              text: "正在等待 Kindle 连接；连接后会自动同步新摘录。",
+              text: "等待 Kindle 连接",
             });
           }
           return;
@@ -217,6 +257,8 @@ export function App() {
           throw new Error(payload.message || "自动检测 Kindle 失败。");
         }
 
+        delay = 5000;
+        nextCheck = 0;
         const connectionChanged = kindleWasConnectedRef.current !== true;
         kindleWasConnectedRef.current = true;
 
@@ -243,10 +285,19 @@ export function App() {
           payload.memos,
           importedAt,
         ) as { memos: Memo[]; added: number; updated: number };
+        if (result.memos.length > 20000) {
+          setStatus({
+            tone: "error",
+            text: "合并后超过两万条，已取消自动导入。",
+          });
+          return;
+        }
         memosRef.current = result.memos;
         setMemos(result.memos);
         setSelectedId((current) => current || result.memos[0]?.id || "");
-        const saveResult = saveMemos(result.memos, storageRevisionRef.current);
+        const saveResult = vault
+          ? vault.stage(result.memos)
+          : saveMemos(result.memos, storageRevisionRef.current);
         if (saveResult.ok) {
           storageRevisionRef.current = saveResult.revision;
           if (payload.revision)
@@ -256,7 +307,7 @@ export function App() {
           saveResult.ok
             ? {
                 tone: "success",
-                text: `${payload.source || "Kindle"} 已自动同步：新增 ${result.added} 条，更新 ${result.updated} 条，共 ${result.memos.length} 条。`,
+                text: `${payload.source || "Kindle"} 已自动同步：新增 ${result.added} 条，更新 ${result.updated} 条，共 ${readingView(result.memos).length} 条阅读内容。`,
               }
             : { tone: "error", text: saveResult.message },
         );
@@ -279,7 +330,10 @@ export function App() {
     }
 
     function pollWhenVisible() {
-      if (!document.hidden) void pollKindle();
+      if (!document.hidden) {
+        nextCheck = 0;
+        void pollKindle();
+      }
     }
 
     void pollKindle();
@@ -291,7 +345,7 @@ export function App() {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", pollWhenVisible);
     };
-  }, []);
+  }, [vault]);
 
   const selectedMemo = useMemo(
     () => memos.find((memo) => memo.id === selectedId) || memos[0],
@@ -314,16 +368,8 @@ export function App() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("zh-CN");
     return memos.filter((memo) => {
-      const haystack = [
-        memo.quote,
-        memo.comment,
-        memo.title,
-        memo.author,
-        ...memo.tags,
-      ]
-        .join(" ")
-        .toLocaleLowerCase("zh-CN");
       if (activeBook && bookKey(memo) !== activeBook) return false;
+      const haystack = needle ? searchText(memo) : "";
       if (needle && !haystack.includes(needle)) return false;
       if (activeTag && !memo.tags.includes(activeTag)) return false;
       if (filterMode === "untagged" && memo.tags.length > 0) return false;
@@ -333,11 +379,13 @@ export function App() {
     });
   }, [activeBook, activeTag, filterMode, memos, query, recentCutoff]);
 
-  function persist(nextMemos: Memo[]) {
+  function persist(nextMemos: Memo[], changed?: Memo) {
     memosRef.current = nextMemos;
     setMemos(nextMemos);
     if (!selectedId && nextMemos[0]) setSelectedId(nextMemos[0].id);
-    const result = saveMemos(nextMemos, storageRevisionRef.current);
+    const result = vault
+      ? vault.stage(changed ? [changed] : nextMemos)
+      : saveMemos(nextMemos, storageRevisionRef.current);
     if (result.ok) storageRevisionRef.current = result.revision;
     return result;
   }
@@ -347,10 +395,15 @@ export function App() {
     setIsManagingData(true);
     setStatus({ tone: "working", text: "正在整理完整备份..." });
     try {
+      if (vault && !saveStatus.startsWith("未保存")) await vault.flush();
       const response = await fetch("/api/backup/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memos: memosRef.current, settings }),
+        body: JSON.stringify(
+          vault && !saveStatus.startsWith("未保存")
+            ? { revision: vault.revision }
+            : { memos: memosRef.current, settings },
+        ),
       });
       if (!response.ok) {
         const payload = await response.json();
@@ -371,6 +424,7 @@ export function App() {
         text: error instanceof Error ? error.message : "完整备份生成失败。",
       });
     } finally {
+      restoring.current = false;
       setIsManagingData(false);
     }
   }
@@ -380,6 +434,55 @@ export function App() {
     setIsManagingData(true);
     setStatus({ tone: "working", text: `正在校验 ${file.name}...` });
     try {
+      if (vault) {
+        restoring.current = true;
+        await vault.flush();
+        const revision = vault.revision;
+        async function request(preview: boolean) {
+          const response = await fetch(
+            "/api/backup/restore" + (preview ? "?preview=1" : ""),
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/octet-stream",
+                "X-Vault-Revision": revision,
+              },
+              body: file,
+            },
+          );
+          const payload = await response.json();
+          if (!response.ok || !payload.ok)
+            throw Error(payload.message || "恢复失败");
+          return payload;
+        }
+        const plan = await request(true);
+        if (
+          !window.confirm(
+            "将新增 " +
+              plan.added +
+              " 条摘录，保留 " +
+              plan.existing +
+              " 条同编号本地记录。包内有 " +
+              plan.screenshots +
+              " 张截图，已有截图不覆盖。恢复前自动保存快照。继续？",
+          )
+        ) {
+          setStatus({ tone: "neutral", text: "已取消恢复，资料未改变。" });
+          return;
+        }
+        const result = await request(false);
+        window.alert(
+          "已新增 " +
+            result.added +
+            " 条摘录、" +
+            result.screenshotsAdded +
+            " 张截图。保留本地差异 " +
+            result.conflicts +
+            " 条。",
+        );
+        window.location.reload();
+        return;
+      }
       const response = await fetch("/api/backup/restore", {
         method: "POST",
         headers: { "Content-Type": file.type || "application/octet-stream" },
@@ -420,6 +523,7 @@ export function App() {
         text: error instanceof Error ? error.message : "备份恢复失败。",
       });
     } finally {
+      restoring.current = false;
       setIsManagingData(false);
     }
   }
@@ -453,7 +557,13 @@ export function App() {
       added: number;
       updated: number;
     };
+    if (result.memos.length > 20000) {
+      setStatus({ tone: "error", text: "合并后超过两万条，已取消导入。" });
+      return false;
+    }
     const saveResult = persist(result.memos);
+    setActiveBook("");
+    setQuery("");
     setFilterMode("recent");
     setActiveTag("");
     const affected = result.memos.find(
@@ -464,7 +574,7 @@ export function App() {
       saveResult.ok
         ? {
             tone: "success",
-            text: `${source} 已完成：新增 ${result.added} 条，更新 ${result.updated} 条，共 ${result.memos.length} 条。`,
+            text: `${source} 已完成：新增 ${result.added} 条，更新 ${result.updated} 条，共 ${readingView(result.memos).length} 条阅读内容。`,
           }
         : { tone: "error", text: saveResult.message },
     );
@@ -480,7 +590,7 @@ export function App() {
     setIsSyncing(true);
     setStatus({ tone: "working", text: "正在查找通过 USB 连接的 Kindle..." });
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    const timeout = window.setTimeout(() => controller.abort(), 20_000);
 
     try {
       const { response, payload } = await fetchKindleClippings(
@@ -549,7 +659,7 @@ export function App() {
   }
 
   function updateMemo(id: string, changes: Partial<Memo>) {
-    const nextMemos = memos.map((memo) =>
+    const nextMemos = rawMemos.map((memo) =>
       memo.id === id
         ? {
             ...memo,
@@ -565,7 +675,10 @@ export function App() {
           }
         : memo,
     );
-    const result = persist(nextMemos);
+    const result = persist(
+      nextMemos,
+      nextMemos.find((memo) => memo.id === id),
+    );
     if (!result.ok) setStatus({ tone: "error", text: result.message });
   }
 
@@ -642,38 +755,81 @@ export function App() {
     if (filtered.length === 0 || isExporting) return;
     const originalId = selectedMemo?.id || "";
     const originalMobileView = mobileView;
-    const batch = filtered.slice(0, MAX_BATCH_EXPORT);
+    const batch = filtered.slice();
+    if (
+      batch.length > MAX_BATCH_EXPORT &&
+      !window.confirm(
+        "将导出 " +
+          batch.length +
+          " 张卡片，每 50 张生成一个压缩包。请允许浏览器下载多个文件。继续？",
+      )
+    )
+      return;
+    cancelBatch.current = false;
     setIsExporting(true);
     setMobileView("studio");
-    setStatus({
-      tone: "working",
-      text: `正在整理 ${batch.length} 张卡片到一个 ZIP 文件...`,
-    });
-
+    let saved = 0;
+    let failed = 0;
     try {
       const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      for (const [index, memo] of batch.entries()) {
-        setSelectedId(memo.id);
-        await waitForCard(memo.id);
-        const blob = await captureCard(memo);
-        const order = String(index + 1).padStart(2, "0");
-        zip.file(`${order}-${safeFileStem(memo.title)}.png`, blob);
+      for (
+        let start = 0;
+        start < batch.length && !cancelBatch.current;
+        start += MAX_BATCH_EXPORT
+      ) {
+        const zip = new JSZip();
+        const errors: string[] = [];
+        let count = 0;
+        for (const [offset, memo] of batch
+          .slice(start, start + MAX_BATCH_EXPORT)
+          .entries()) {
+          if (cancelBatch.current) break;
+          const index = start + offset + 1;
+          setBatchProgress(index + " / " + batch.length);
+          setSelectedId(memo.id);
+          try {
+            await waitForCard(memo.id);
+            const blob = await captureCard(memo);
+            zip.file(
+              String(index).padStart(4, "0") +
+                "-" +
+                safeFileStem(memo.title) +
+                ".png",
+              blob,
+            );
+            count++;
+          } catch (error) {
+            failed++;
+            errors.push(index + " " + memo.title + " " + String(error));
+          }
+        }
+        if (errors.length) zip.file("未导出清单.txt", errors.join("\n"));
+        if (count || errors.length) {
+          const archive = await zip.generateAsync({
+            type: "blob",
+            compression: "STORE",
+          });
+          downloadBlob(
+            archive,
+            "kindle-cards-" +
+              Date.now() +
+              "-part" +
+              (start / MAX_BATCH_EXPORT + 1) +
+              ".zip",
+          );
+          saved += count;
+        }
       }
-
-      const archive = await zip.generateAsync({
-        type: "blob",
-        compression: "DEFLATE",
-        compressionOptions: { level: 6 },
-      });
-      downloadBlob(archive, `kindle-cards-${Date.now()}.zip`);
-      const suffix =
-        filtered.length > MAX_BATCH_EXPORT
-          ? `，已按安全上限导出前 ${MAX_BATCH_EXPORT} 张`
-          : "";
       setStatus({
-        tone: "success",
-        text: `已导出 ${batch.length} 张卡片${suffix}。`,
+        tone: failed || cancelBatch.current ? "neutral" : "success",
+        text:
+          (cancelBatch.current ? "已停止" : "处理完成") +
+          "，已打包 " +
+          saved +
+          " 张，失败 " +
+          failed +
+          " 张。" +
+          (failed ? "详见压缩包内清单。" : ""),
       });
     } catch (error) {
       setStatus({
@@ -681,6 +837,7 @@ export function App() {
         text: error instanceof Error ? error.message : "批量导出中断，请重试。",
       });
     } finally {
+      setBatchProgress("");
       setSelectedId(originalId);
       setMobileView(originalMobileView);
       setIsExporting(false);
@@ -772,6 +929,7 @@ export function App() {
 
   return (
     <main
+      inert={isManagingData}
       className={`appShell view-${workspaceView} mobile-${mobileView}`}
       aria-busy={isSyncing || isExporting || isManagingData}
     >
@@ -782,7 +940,7 @@ export function App() {
           </span>
           <div>
             <strong>Kindle Cards</strong>
-            <small>阅读与灵感收藏</small>
+            <small>本机资料库 · v{import.meta.env.KC_VERSION}</small>
           </div>
         </div>
         <nav aria-label="资料导航">
@@ -844,7 +1002,7 @@ export function App() {
           </span>
           <div>
             <h1>Kindle Cards</h1>
-            <p>阅读与灵感收藏</p>
+            <p>本机资料库 · v{import.meta.env.KC_VERSION}</p>
           </div>
         </div>
 
@@ -916,14 +1074,14 @@ export function App() {
               <p>备份包含摘录、本地修改、设置、截图原图和编辑历史。</p>
               <button
                 className="actionButton secondary"
-                disabled={isManagingData}
+                disabled={isManagingData || screenPending || isSyncing}
                 onClick={() => void exportFullBackup()}
               >
                 <Download size={16} aria-hidden="true" /> 导出完整备份
               </button>
               <button
                 className="actionButton secondary"
-                disabled={isManagingData}
+                disabled={isManagingData || screenPending || isSyncing}
                 onClick={() => backupFileRef.current?.click()}
               >
                 <Upload size={16} aria-hidden="true" /> 从备份恢复
@@ -957,6 +1115,7 @@ export function App() {
             aria-hidden="true"
           />
           <span>{status.text}</span>
+          {vault && <strong role="status">{saveStatus}</strong>}
         </div>
         <div className="libraryStats" aria-label="摘录统计">
           <span>
@@ -998,7 +1157,6 @@ export function App() {
       >
         <div className="shelfPageHeading">
           <h2>我的书架</h2>
-          <p>摘录中的书籍 · {books} 本</p>
         </div>
         <div className="searchField">
           <Search size={20} aria-hidden="true" />
@@ -1023,13 +1181,25 @@ export function App() {
       <ScreenshotWorkspace
         active={workspaceView === "screenshots"}
         books={[...new Set(memos.map((memo) => memo.title))]}
+        onPendingChange={setScreenPending}
         onCount={setScreenshotCount}
       />
       <div className="workspace" hidden={workspaceView !== "memos"}>
         <section className="libraryPane" aria-label="摘录库">
           <div className="paneHeading">
+            {rawMemos.length > grouped.length && (
+              <button
+                className="quietButton rawToggle"
+                aria-pressed={showRaw}
+                onClick={() => {
+                  setShowRaw(!showRaw);
+                  setFilterMode("all");
+                }}
+              >
+                {showRaw ? "折叠输入历史" : "原始记录 · " + rawMemos.length}
+              </button>
+            )}
             <div>
-              <p>阅读摘录</p>
               <h2>
                 {filtered.length === memos.length
                   ? `${memos.length} 条内容`
@@ -1038,15 +1208,34 @@ export function App() {
             </div>
             <button
               className="quietButton"
-              onClick={exportBatch}
-              disabled={filtered.length === 0 || isExporting}
+              onClick={() =>
+                batchProgress
+                  ? (cancelBatch.current = true)
+                  : void exportBatch()
+              }
+              disabled={
+                filtered.length === 0 || (isExporting && !batchProgress)
+              }
             >
               <Download size={16} aria-hidden="true" />
-              {isExporting ? "正在导出" : "批量导出"}
+              {batchProgress
+                ? "停止 " + batchProgress
+                : isExporting
+                  ? "正在导出"
+                  : "批量导出"}
             </button>
           </div>
 
-          {workspaceView === "memos" && shelfContent}
+          {workspaceView === "memos" && (
+            <details className="bookPicker">
+              <summary>
+                {activeBook
+                  ? compactTitle(JSON.parse(activeBook)[0])
+                  : "按书籍筛选"}
+              </summary>
+              {shelfContent}
+            </details>
+          )}
           <div className="searchField">
             <Search size={18} aria-hidden="true" />
             <input
@@ -1099,7 +1288,7 @@ export function App() {
           )}
 
           <div className="memoList">
-            {filtered.map((memo) => (
+            {filtered.slice(0, limit).map((memo) => (
               <article
                 key={memo.id}
                 className={
@@ -1113,7 +1302,9 @@ export function App() {
                   onClick={() => setSelectedId(memo.id)}
                 >
                   <span className="memoMeta">
-                    <strong>{memo.title}</strong>
+                    <strong title={memo.title}>
+                      {compactTitle(memo.title)}
+                    </strong>
                     <small>{formatLocation(memo)}</small>
                   </span>
                   <span className="memoQuote">
@@ -1123,11 +1314,9 @@ export function App() {
                     <span className="memoComment">{memo.comment}</span>
                   )}
                   <span className="memoTags">
-                    {memo.tags.length ? (
-                      memo.tags.map((tag) => <span key={tag}>#{tag}</span>)
-                    ) : (
-                      <span>未整理</span>
-                    )}
+                    {memo.tags.length
+                      ? memo.tags.map((tag) => <span key={tag}>#{tag}</span>)
+                      : null}
                   </span>
                 </button>
                 <button
@@ -1141,6 +1330,14 @@ export function App() {
                 </button>
               </article>
             ))}
+            {filtered.length > limit && (
+              <button
+                className="actionButton secondary"
+                onClick={() => setLimit((n) => n + 100)}
+              >
+                继续显示（剩余 {filtered.length - limit} 条）
+              </button>
+            )}
             {filtered.length === 0 && (
               <div className="emptyState">
                 <span aria-hidden="true">
@@ -1170,7 +1367,6 @@ export function App() {
         <aside className="studioPane" aria-label="卡片创作">
           <div className="studioHeading">
             <div>
-              <p>卡片创作</p>
               <h2>
                 {selectedMemo ? compactTitle(selectedMemo.title) : "等待摘录"}
               </h2>
@@ -1277,8 +1473,27 @@ export function App() {
               <section className="editorPanel">
                 <div className="editorHeading">
                   <h3>整理内容</h3>
-                  <span>自动保存在本机</span>
+                  <span>{saveStatus || "自动保存在本机"}</span>
                 </div>
+                {selectedMemo.sourceRecords?.length ? (
+                  <details>
+                    <summary>
+                      查看 Kindle 原始记录（{selectedMemo.sourceRecords.length}
+                      ）
+                    </summary>
+                    {selectedMemo.sourceRecords.map((record, i) => (
+                      <pre
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                        }}
+                        key={i}
+                      >
+                        {record}
+                      </pre>
+                    ))}
+                  </details>
+                ) : null}
                 <label>
                   <span>摘录</span>
                   <textarea

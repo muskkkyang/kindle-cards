@@ -21,9 +21,9 @@ Kindle Cards brings Kindle highlights, notes, and screenshots into one focused l
 
 > Your reading data stays on your computer. Kindle Cards requires no account or cloud service and includes no analytics, ads, or automatic uploads.
 
-## v1.4.0 stable release
+## v1.5.0 stable release
 
-[Download the Windows x64 portable ZIP](https://github.com/muskkkyang/kindle-cards/releases/download/v1.4.0/kindle-cards-1.4.0-windows-x64.zip) · [Release notes and SHA-256 file](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.4.0)
+[Full installer](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Setup-1.5.0.exe) · [Compact update](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Update-1.5.0.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.0)
 
 Start on **My Bookshelf**, search by title or author, switch between grid and list views, and open a book to browse its highlights and create cards. Highlights and screenshots also have dedicated navigation entries. The shelf represents books in imported highlights, rather than a complete inventory of the device.
 
@@ -67,19 +67,11 @@ Kindle Cards discovers PNG/JPEG images in the Kindle root, `screenshots`, and `d
 
 ## Quick start
 
-### Portable Windows build
+### Windows installation
 
-1. Download `kindle-cards-*-windows-x64.zip` from [Releases](https://github.com/muskkkyang/kindle-cards/releases/latest).
-2. Extract it somewhere you intend to keep it.
-3. Double-click `Kindle Cards.cmd`.
+Run **KindleCards-Update** on an existing installation or **KindleCards-Setup** on a new computer. Choose one file. After installation, use the Kindle Cards desktop icon. The compact installer requires a matching SHA-256 verified runtime. Neither installer downloads components.
 
-The package includes its runtime and production dependencies. Node.js, Git, and npm are not required. Import [`sample-clippings.txt`](./sample-clippings.txt) to try the complete workflow without a Kindle.
-
-### Upgrade from an earlier version
-
-1. Export a complete backup from **备份与恢复** (Backup and restore) in the old version, and keep the original installation.
-2. Extract and launch the new version in a separate folder. Restore the ZIP if using a different browser or local port.
-3. Check highlights, comments, tags, covers, and screenshots before retiring the old installation. Do not clear browser site data as part of the upgrade.
+Export a complete backup from 1.4 first. Restore that ZIP if your new bookshelf is empty. Desktop versions share the library in Programs/Kindle Cards/DesktopApp/library/screenshots under %LOCALAPPDATA%.
 
 ### Run from source
 
@@ -98,14 +90,6 @@ Open `http://127.0.0.1:4310`. On Windows, the repository launcher is also availa
 powershell -ExecutionPolicy Bypass -File .\launch.ps1
 ```
 
-It validates Node.js, installs locked dependencies, builds when needed, and selects a free port from `4310-4319`. To create a desktop shortcut, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\create-desktop-shortcut.ps1
-```
-
-The script preserves an existing shortcut unless `-Force` is supplied.
-
 ## Add comments and tags on Kindle
 
 Write a note directly on Kindle:
@@ -118,12 +102,12 @@ After sync, Kindle Cards separates it into the original highlight, a clean comme
 
 ## Data and privacy
 
-| Data                                     | Default location                         | Behavior                                                                              |
-| ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| Highlights, comments, tags, and settings | Current browser `localStorage`           | Never uploaded automatically; changing the browser origin or port does not migrate it |
-| Kindle screenshots and edit history      | `data/screenshots/` beside the app       | Originals and each edit revision are stored separately                                |
-| Covers and image backgrounds             | `data/screenshots/media/` beside the app | Images stay local; settings retain references                                         |
-| MTP/WPD snapshots                        | System temporary directory               | Read-only copy removed immediately after parsing                                      |
+| Data                                     | Default location             | Behavior                                               |
+| ---------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| Highlights, comments, tags, and settings | Browser (1.4), SQLite (1.5)  | Desktop 1.5 shares data across ports                   |
+| Kindle screenshots and edit history      | `library/screenshots/`       | Originals and each edit revision are stored separately |
+| Covers and image backgrounds             | `library/screenshots/media/` | Images stay local; settings retain references          |
+| MTP/WPD snapshots                        | System temporary directory   | Read-only copy removed immediately after parsing       |
 
 The page and local API listen only on `127.0.0.1`. The service reads Kindle's `My Clippings.txt`, discoverable screenshots, and accessible book cover resources only during an import or while the page is visible. It does not expose the full device path to the browser. Copying note text writes only to the local clipboard.
 
@@ -140,21 +124,19 @@ npm run check
 
 The quality gate runs ESLint, TypeScript, unit tests, UI tests, a production build, and Prettier verification.
 
-| Command                        | Purpose                                             |
-| ------------------------------ | --------------------------------------------------- |
-| `npm run dev`                  | Start the local development service                 |
-| `npm run test`                 | Run parser, service, storage, and UI tests          |
-| `npm run typecheck`            | Check TypeScript types                              |
-| `npm run build`                | Build production assets                             |
-| `npm run package:portable:win` | Build the Windows x64 portable ZIP and SHA-256 file |
+| Command                        | Purpose                                        |
+| ------------------------------ | ---------------------------------------------- |
+| `npm run dev`                  | Start the local development service            |
+| `npm run test`                 | Run parser, service, storage, and UI tests     |
+| `npm run typecheck`            | Check TypeScript types                         |
+| `npm run build`                | Build production assets                        |
+| `npm run package:portable:win` | Build Windows installers and SHA-256 checksums |
 
 See the [architecture](./docs/ARCHITECTURE.md), [V1.x iteration and acceptance notes](./docs/V1.x-iterations.md), [contributing guide](./CONTRIBUTING.md), and [security policy](./SECURITY.md) for details.
 
 ## Current scope
 
-v1.4.0 is a stable release. An independent book vault, SQLite, reading insights, and AI chat remain in the [roadmap](./Kindle%20Cards%20后续开发项目计划书.md). Cover extraction does not bypass DRM; manual upload remains available when no readable resource exists.
-
-Release checks include 34 Node tests, 15 UI/storage tests, and Windows portable package verification. Unplugging during the exact transfer window was waived by the user, not recorded as a passing test. See the [acceptance record](./docs/V1.4-acceptance.md).
+See the [1.5.0 release notes](docs/release-1.5.0.md) for backup, migration and compatibility details.
 
 ## License
 

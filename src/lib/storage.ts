@@ -1,3 +1,4 @@
+import { cardFonts } from "./studio";
 import type {
   AppSettings,
   Memo,
@@ -67,6 +68,10 @@ export function normalizeMemo(value: unknown): Memo | null {
 
   return {
     id,
+    sourceId: typeof value.sourceId === "string" ? value.sourceId : undefined,
+    sourceRecords: Array.isArray(value.sourceRecords)
+      ? value.sourceRecords.filter((x): x is string => typeof x === "string")
+      : undefined,
     title: stringValue(value.title, "未知书籍").trim() || "未知书籍",
     author: stringValue(value.author).trim(),
     type: memoType(value.type),
@@ -259,7 +264,10 @@ export function normalizeSettings(value: unknown): AppSettings {
       : DEFAULT_SETTINGS.template,
     theme: isTheme(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
     size: isSize(value.size) ? value.size : DEFAULT_SETTINGS.size,
-    font: value.font === "serif" || value.font === "mono" ? value.font : "sans",
+    font:
+      typeof value.font === "string" && Object.hasOwn(cardFonts, value.font)
+        ? (value.font as keyof typeof cardFonts)
+        : "sans",
     fontScale:
       typeof value.fontScale === "number" && Number.isFinite(value.fontScale)
         ? Math.min(1.4, Math.max(0.8, value.fontScale))

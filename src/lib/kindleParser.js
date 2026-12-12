@@ -1,4 +1,5 @@
-const CLIPPING_SEPARATOR = /={8,}/g;
+const CLIPPING_SEPARATOR =
+  /^[ \t]*={8,}[ \t]*(?=\n(?:[ \t]*\n)*[^\n]+\n\s*-|\s*$)/gm;
 
 function normalizeWhitespace(value) {
   return String(value || "")
@@ -23,7 +24,7 @@ function parseMetaLine(line) {
   if (/highlight|标注|划线/.test(lower)) type = "highlight";
 
   const locationMatch = line.match(
-    /(?:Location|位置|Loc\.)\s*([\d,]+)(?:\s*[-–—]\s*([\d,]+))?/i,
+    /(?:Location|位置|Loc\.)\s*[#＃]?\s*([\d,]+)(?:\s*[-–—]\s*([\d,]+))?/i,
   );
   const pageMatch = line.match(/(?:page|页码|第)\s*([\d,]+)/i);
   const dateMatch = line.match(/(?:Added on|添加于|加入于|创建于)\s*(.+)$/i);
@@ -53,29 +54,29 @@ function extractTagsAndComment(text) {
   return { tags: [...new Set(tags)], comment };
 }
 
-function makeFingerprint(parts) {
-  return [
-    parts.title,
-    parts.author,
-    parts.locationStart ?? "",
-    parts.locationEnd ?? "",
-    normalizeWhitespace(parts.quote || parts.comment),
-  ].join("|");
+function makeFingerprint(memo) {
+  return (
+    "kc2:" +
+    JSON.stringify([
+      memo.title,
+      memo.author,
+      memo.type,
+      memo.locationStart,
+      memo.locationEnd,
+      memo.page,
+      memo.addedAtRaw,
+      memo.quote || memo.rawNote,
+    ])
+  );
 }
 
-function makeMergeAnchor(memo) {
-  const position =
-    memo.locationStart != null
-      ? `location:${memo.locationStart}-${memo.locationEnd ?? memo.locationStart}`
-      : memo.page
-        ? `page:${memo.page}`
-        : `content:${normalizeWhitespace(memo.quote || memo.comment).slice(0, 180)}`;
+function legacyId(memo) {
   return [
     memo.title,
     memo.author,
-    memo.type || (memo.quote ? "highlight" : "note"),
-    position,
-    memo.quote ? normalizeWhitespace(memo.quote) : "",
+    memo.locationStart ?? "",
+    memo.locationEnd ?? "",
+    normalizeWhitespace(memo.quote || memo.comment),
   ].join("|");
 }
 
@@ -84,7 +85,10 @@ function shouldMerge(highlight, note) {
   if (highlight.title !== note.title || highlight.author !== note.author)
     return false;
   if (highlight.locationStart != null && note.locationStart != null) {
-    return Math.abs(highlight.locationStart - note.locationStart) <= 4;
+    return (
+      note.locationStart >= highlight.locationStart &&
+      note.locationStart <= (highlight.locationEnd ?? highlight.locationStart)
+    );
   }
   if (highlight.page && note.page) {
     return highlight.page === note.page;
@@ -110,10 +114,7 @@ export function parseKindleClippings(rawText) {
   const entries = [];
 
   for (const chunk of chunks) {
-    const lines = normalizeWhitespace(chunk)
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
+    const lines = normalizeWhitespace(chunk).split("\n");
     if (lines.length < 3) continue;
 
     const { title, author } = parseTitleLine(lines[0]);
@@ -123,6 +124,7 @@ export function parseKindleClippings(rawText) {
 
     entries.push({
       id: "",
+      sourceRecords: [chunk.trim()],
       title,
       author,
       type: meta.type,
@@ -164,6 +166,9 @@ export function parseKindleClippings(rawText) {
 
     if (noteIndexes.length > 0) {
       noteIndexes.forEach((noteIndex) => usedNotes.add(noteIndex));
+      memo.sourceRecords.push(
+        ...noteIndexes.flatMap((i) => entries[i].sourceRecords),
+      );
       const bestNoteIndex = noteIndexes.reduce((best, current) =>
         noteQuality(entries[current]) > noteQuality(entries[best])
           ? current
@@ -195,10 +200,11 @@ export function parseKindleClippings(rawText) {
     memos.push(memo);
   });
 
-  const seen = new Set();
+  const seen = new Map();
   return memos.filter((memo) => {
-    if (seen.has(memo.id)) return false;
-    seen.add(memo.id);
+    const n = seen.get(memo.id) || 0;
+    seen.set(memo.id, n + 1);
+    if (n) memo.id += ":" + n;
     return true;
   });
 }
@@ -209,19 +215,57 @@ export function mergeMemos(
   importedAt = new Date().toISOString(),
 ) {
   const byId = new Map(existing.map((memo) => [memo.id, memo]));
-  const byAnchor = new Map(
-    existing.map((memo) => [makeMergeAnchor(memo), memo]),
-  );
   let added = 0;
   let updated = 0;
 
+  const aliases = new Map(
+    existing.filter((m) => m.sourceId).map((m) => [m.sourceId, m.id]),
+  );
+  for (const m of existing) {
+    if (m.locationStart != null || !m.sourceRecords?.length) continue;
+    const meta = parseMetaLine(m.sourceRecords[0].split("\n")[1] || "");
+    if (meta.locationStart != null && m.id.startsWith("kc2:")) {
+      try {
+        const parts = JSON.parse(m.id.slice(4));
+        parts[3] = meta.locationStart;
+        parts[4] = meta.locationEnd;
+        aliases.set("kc2:" + JSON.stringify(parts), m.id);
+      } catch {
+        /* nonstandard legacy identity */
+      }
+    }
+  }
+  const candidates = new Map();
+  for (const m of incoming) {
+    const id = legacyId(m);
+    candidates.set(id, (candidates.get(id) || 0) + 1);
+  }
   for (const memo of incoming) {
-    const current = byId.get(memo.id) || byAnchor.get(makeMergeAnchor(memo));
+    const oldId = legacyId(memo);
+    const legacy = byId.get(oldId);
+    const match =
+      legacy &&
+      !legacy.sourceId &&
+      candidates.get(oldId) === 1 &&
+      (legacy.page || "") === (memo.page || "") &&
+      (!legacy.type || legacy.type === memo.type) &&
+      (!legacy.addedAtRaw || legacy.addedAtRaw === memo.addedAtRaw);
+    const current =
+      byId.get(aliases.get(memo.id) ?? memo.id) || (match ? legacy : null);
     if (current) {
       const next = {
         ...current,
         ...memo,
         id: current.id,
+        sourceId: current.id === memo.id ? current.sourceId : memo.id,
+        sourceRecords: memo.sourceRecords
+          ? [
+              ...new Set([
+                ...(current.sourceRecords || []),
+                ...memo.sourceRecords,
+              ]),
+            ]
+          : current.sourceRecords,
         favorite: current.favorite || false,
         importedAt: current.importedAt,
       };
@@ -248,6 +292,8 @@ export function mergeMemos(
         "locationEnd",
         "page",
         "addedAtRaw",
+        "sourceId",
+        "sourceRecords",
         "rawNote",
       ].some(
         (key) => JSON.stringify(current[key]) !== JSON.stringify(next[key]),
@@ -255,7 +301,7 @@ export function mergeMemos(
       if (changed) {
         next.importedAt = importedAt;
         byId.set(current.id, next);
-        byAnchor.set(makeMergeAnchor(next), next);
+
         updated += 1;
       }
       continue;
@@ -266,7 +312,7 @@ export function mergeMemos(
       favorite: false,
     };
     byId.set(memo.id, inserted);
-    byAnchor.set(makeMergeAnchor(memo), inserted);
+
     added += 1;
   }
 

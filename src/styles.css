@@ -2865,3 +2865,354 @@ select:focus-visible {
     display: none;
   }
 }
+
+/* Reading workspace */
+.appShell {
+  --paper-type:
+    "KingHwa_OldSong", "京華老宋体", "Noto Serif SC", "SimSun", serif;
+  --ink: #262923;
+  --ink-soft: #686b60;
+  --surface: #fffefa;
+  --surface-muted: #f4f3ed;
+  --page: #f8f8f3;
+  --line: #e7e6de;
+  --accent: #845138;
+  --accent-soft: #f3eee3;
+}
+.memoQuote,
+.shelfPageHeading h2,
+.expandedShelf .shelfBook strong,
+.studioHeading h2,
+.paneHeading h2,
+.sidebarBrand strong {
+  font-family: var(--paper-type);
+  font-weight: 400;
+}
+.shareCard .cardMain .quoteText,
+.shareCard .cardMain .commentText,
+.shareCard .editorialBook {
+  font-family: inherit;
+}
+.bookPicker summary,
+.editorPanel summary {
+  color: var(--ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.fontSpecimen {
+  padding: 12px 0 0;
+  font-size: 20px;
+  letter-spacing: 0.07em;
+}
+.memoTags:empty {
+  display: none;
+}
+.paneHeading .rawToggle {
+  order: 1;
+  color: var(--ink-soft);
+  margin-left: auto;
+  font-weight: 400;
+}
+.paneHeading .rawToggle + div {
+  order: 0;
+}
+.paneHeading .rawToggle ~ button {
+  order: 2;
+}
+@media (min-width: 901px) {
+  .appShell,
+  .appShell.view-memos,
+  .appShell.view-screenshots {
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+  .appSidebar {
+    padding: 22px 14px;
+    background: #f6f5ef;
+    border-right: 1px solid var(--line);
+  }
+  .sidebarBrand {
+    gap: 7px;
+    margin: 0 0 32px 5px;
+  }
+  .sidebarBrand strong {
+    font-family: Georgia, serif;
+    font-size: 19px;
+    letter-spacing: -0.4px;
+  }
+  .sidebarBrand small {
+    font-size: 10px;
+    margin-top: 6px;
+  }
+  .sidebarBrand .brandIcon,
+  .sidebarTools > small {
+    display: none;
+  }
+  .appSidebar button {
+    font-size: 13px;
+    min-height: 37px;
+    border-radius: 4px;
+    padding: 7px 10px;
+    gap: 10px;
+  }
+  .appSidebar button svg {
+    width: 16px;
+  }
+  .appSidebar button[aria-current="page"] {
+    font-weight: 500;
+    background: #ebece3;
+    color: #314839;
+  }
+  .appSidebar nav {
+    gap: 4px;
+  }
+  .appHeader {
+    padding: 9px 28px;
+    min-height: 0;
+    background: var(--surface);
+  }
+  .appHeader .actionButton,
+  .appShell .quietButton,
+  .appHeader .importPopover > summary {
+    font-size: 12px;
+    min-height: 30px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-weight: 400;
+  }
+  .headerActions .primary {
+    background: #405647;
+    border-color: #405647;
+  }
+  .statusStrip {
+    padding: 5px 28px;
+    min-height: 28px;
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: var(--surface);
+  }
+  .statusMessage strong {
+    font-weight: 400;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1.12fr) minmax(420px, 1fr);
+  }
+  .libraryPane,
+  .studioPane {
+    padding: 20px clamp(18px, 2vw, 36px);
+    gap: 12px;
+  }
+  .libraryPane .paneHeading {
+    gap: 6px;
+  }
+  .paneHeading h2,
+  .studioHeading h2 {
+    font-size: 21px;
+    line-height: 1.5;
+    letter-spacing: 0.03em;
+  }
+  .searchField,
+  .shelfPage > .searchField {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 4px;
+    background: transparent;
+  }
+  .searchField input {
+    font-size: 13px;
+    height: 32px;
+  }
+  .memoItem {
+    background: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .memoItem.selected {
+    background: #f6f6ef;
+  }
+  .memoItem.selected:before {
+    width: 2px;
+    background: #61725e;
+  }
+  .memoSelect {
+    padding: 15px 17px;
+    gap: 6px;
+  }
+  .memoMeta strong,
+  .memoMeta small {
+    font-size: 11px;
+    color: #757769;
+    font-weight: 400;
+  }
+  .memoQuote {
+    font-size: 17px;
+    line-height: 1.85;
+    letter-spacing: 0.02em;
+    font-weight: 400;
+  }
+  .memoComment {
+    font-family: "LXGW WenKai", "KaiTi", serif;
+    font-size: 14px;
+    border-left: 1px solid #bda78c;
+    padding-left: 10px;
+    line-height: 1.65;
+  }
+  .memoItem .buildButton {
+    display: none;
+  }
+  .memoItem:focus-within .buildButton {
+    display: block;
+    position: absolute;
+    right: 8px;
+    bottom: 5px;
+    padding: 4px;
+    font-size: 11px;
+    min-height: 24px;
+  }
+  .controlDeck {
+    grid-template-columns: minmax(158px, 1fr) auto minmax(95px, 0.7fr);
+    gap: 8px;
+  }
+  .appShell .segmented {
+    min-height: 30px;
+    padding: 2px;
+    background: #efefe9;
+    border-radius: 4px;
+  }
+  .appShell .segmented button {
+    padding: 3px 7px;
+    font-size: 12px;
+    min-height: 26px;
+    font-weight: 400;
+    border-radius: 3px;
+  }
+  .controlDeck select,
+  .appearanceControls select {
+    min-height: 30px;
+    height: 31px;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .studioPane .appearanceControls {
+    padding: 8px 0;
+    font-size: 12px;
+  }
+  .studioPane .editorPanel {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 14px 0;
+    background: transparent;
+    border-radius: 0;
+  }
+  .studioPane .previewStage {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+  .shelfPage {
+    padding: 24px clamp(24px, 3.4vw, 64px) 56px;
+  }
+  .shelfPageHeading h2 {
+    font-size: 30px;
+    letter-spacing: 0.08em;
+  }
+  .shelfPage > .searchField {
+    margin: 14px 0 10px;
+  }
+  .expandedShelf.layout-grid .bookShelfList {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 26px 24px;
+  }
+  .expandedShelf .bookShelfHeading {
+    margin-bottom: 14px;
+  }
+  .expandedShelf .shelfBook {
+    padding: 3px;
+    gap: 5px;
+    border: 0;
+    background: none;
+  }
+  .expandedShelf .shelfBook strong {
+    font-size: 15px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .expandedShelf .shelfBook small,
+  .expandedShelf .shelfBook span:not(.bookPlaceholder) {
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .expandedShelf.layout-grid .shelfBook img {
+    background: transparent;
+    max-height: 220px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1140px) {
+  .appShell,
+  .appShell.view-memos,
+  .appShell.view-screenshots {
+    grid-template-columns: 144px minmax(0, 1fr);
+  }
+  .sidebarBrand strong {
+    font-size: 16px;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .studioPane .controlDeck {
+    grid-template-columns: 1fr auto;
+  }
+  .studioPane .sizeField {
+    grid-column: 1/-1;
+  }
+  .paneHeading .rawToggle {
+    font-size: 11px;
+    padding: 2px;
+  }
+}
+
+@media (min-width: 901px) {
+  .expandedShelf.layout-grid .shelfBook strong {
+    min-height: 3em;
+  }
+  .expandedShelf.layout-grid .shelfBook img {
+    object-position: bottom;
+  }
+  .appShell .shelfPage > .searchField {
+    max-width: 470px;
+  }
+  .shelfPageHeading {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .shelfPage > .searchField {
+    float: right;
+    width: 42%;
+    margin: 0;
+  }
+  .shelfPage .expandedShelf {
+    clear: both;
+    margin-top: 16px;
+  }
+  .studioPane .editorPanel textarea {
+    font:
+      400 16px/1.7 "LXGW WenKai",
+      "KaiTi",
+      serif;
+    background: transparent;
+    border-radius: 3px;
+  }
+  .memoItem:focus-within .buildButton {
+    position: static;
+    justify-self: end;
+    margin: 0 12px 6px;
+  }
+  .memoItem .memoSelect:focus:not(:focus-visible) ~ .buildButton {
+    display: none;
+  }
+}

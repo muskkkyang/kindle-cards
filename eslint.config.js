@@ -54,6 +54,7 @@ export default tseslint.config(
   {
     files: [
       "server.mjs",
+      "scripts/desktop.mjs",
       "src/lib/*.mjs",
       "vite.config.ts",
       "vitest.config.ts",

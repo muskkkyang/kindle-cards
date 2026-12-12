@@ -2,9 +2,9 @@
   <img src="./assets/kindle-cards-icon.png" width="88" alt="Kindle Cards 图标">
   <h1>Kindle Cards</h1>
   <p><strong>把 Kindle 摘录变成可以整理、检索和分享的阅读资产。</strong></p>
-  <p>本地优先 · 无需账号 · Windows 便携运行</p>
+  <p>本地优先 · 无需账号 · Windows 离线运行</p>
   <p>
-    <a href="https://github.com/muskkkyang/kindle-cards/releases/latest">下载 Windows 便携版</a>
+    <a href="https://github.com/muskkkyang/kindle-cards/releases/latest">下载 Windows 版</a>
     · <a href="./CHANGELOG.md">查看更新</a>
     · <a href="./README.en.md">English</a>
   </p>
@@ -21,9 +21,9 @@ Kindle Cards 把分散的 Kindle 划线、笔记和截图收进一条清晰的�
 
 > 阅读数据留在自己的电脑里。应用不要求登录，不依赖云服务，也不包含遥测、广告或自动上传逻辑。
 
-## v1.4.0 正式版
+## v1.5.0 正式版
 
-[下载 Windows x64 便携包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.4.0/kindle-cards-1.4.0-windows-x64.zip) · [发布说明与 SHA-256 校验文件](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.4.0)
+[完整安装包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Setup-1.5.0.exe) · [轻量升级包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Update-1.5.0.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.0)
 
 打开应用先进入“我的书架”，可按书名、作者搜索，在网格和列表间切换，再从一本书进入对应摘录与卡片创作。“全部摘录”和“截图”保留独立入口。当前书架展示已导入摘录中的书籍，并非设备全部藏书清单。
 
@@ -67,19 +67,11 @@ Kindle Cards 把分散的 Kindle 划线、笔记和截图收进一条清晰的�
 
 ## 快速开始
 
-### Windows 便携版
+### Windows 安装
 
-1. 从 [Releases](https://github.com/muskkkyang/kindle-cards/releases/latest) 下载 `kindle-cards-*-windows-x64.zip`。
-2. 解压到希望长期保存的位置。
-3. 双击 `Kindle Cards.cmd`。
+已安装旧版的电脑请双击 **KindleCards-Update**，选择“更新并打开”。新电脑或提示缺少运行组件时使用 **KindleCards-Setup**。两个文件任选其一，无需解压。以后从桌面打开 Kindle Cards。
 
-便携包已包含运行时和生产依赖，不需要另外安装 Node.js、Git 或 npm。首次体验可以导入仓库中的 [`sample-clippings.txt`](./sample-clippings.txt)，无需连接 Kindle。
-
-### 从旧版升级
-
-1. 在旧版“备份与恢复”中点击“导出完整备份”，并保留原安装目录。
-2. 将新版解压到独立目录后启动；若使用了新的浏览器或访问端口，在新版“备份与恢复”中恢复完整 ZIP。
-3. 核对摘录、评论、标签、封面和截图后再处理旧版。不要把浏览器站点数据清理当作升级步骤。
+首次升级前建议在 1.4 导出完整 ZIP。打开新版后如果书架为空，在“备份与恢复”中选择该 ZIP。旧目录及浏览器原数据保留。桌面版共用 %LOCALAPPDATA% 下 Programs/Kindle Cards/DesktopApp/library/screenshots 内的资料库。升级包只复用通过 SHA-256 校验的运行组件。程序不自动联网下载更新。
 
 ### 从源码运行
 
@@ -98,14 +90,6 @@ npm run dev
 powershell -ExecutionPolicy Bypass -File .\launch.ps1
 ```
 
-启动器会检查 Node.js、安装锁定依赖、按需构建，并从 `4310-4319` 选择可用端口。创建桌面快捷方式可运行：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\create-desktop-shortcut.ps1
-```
-
-已有同名快捷方式时脚本不会覆盖；明确需要更新目标时可添加 `-Force`。
-
 ## 在 Kindle 笔记中添加评论和标签
 
 直接在一条 Kindle 笔记里输入：
@@ -122,12 +106,12 @@ powershell -ExecutionPolicy Bypass -File .\create-desktop-shortcut.ps1
 
 ## 数据与隐私
 
-| 数据                   | 默认位置                           | 说明                                               |
-| ---------------------- | ---------------------------------- | -------------------------------------------------- |
-| 摘录、评论、标签与设置 | 当前浏览器的 `localStorage`        | 不会自动上传；更换浏览器 origin 或端口不会自动迁移 |
-| Kindle 截图与编辑历史  | 应用目录 `data/screenshots/`       | 原图与每次编辑分开保存                             |
-| 封面与图片背景         | 应用目录 `data/screenshots/media/` | 图片留在本机，设置保存引用                         |
-| MTP/WPD 临时快照       | 系统临时目录                       | 只读复制，解析完成后立即清理                       |
+| 数据                   | 默认位置                                | 说明                           |
+| ---------------------- | --------------------------------------- | ------------------------------ |
+| 摘录、评论、标签与设置 | 1.4 浏览器存储，1.5 使用 SQLite         | 1.5 同一桌面资料库可跨端口使用 |
+| Kindle 截图与编辑历史  | 桌面资料库 `library/screenshots/`       | 原图与每次编辑分开保存         |
+| 封面与图片背景         | 桌面资料库 `library/screenshots/media/` | 图片留在本机，设置保存引用     |
+| MTP/WPD 临时快照       | 系统临时目录                            | 只读复制，解析完成后立即清理   |
 
 页面和本地 API 只监听 `127.0.0.1`。服务仅在用户发起导入或页面可见时读取 Kindle 的 `My Clippings.txt`、可发现截图与可访问的书籍封面资源，API 不向页面暴露完整设备路径。“复制笔记文本”只写入本机剪贴板。
 
@@ -144,21 +128,19 @@ npm run check
 
 `npm run check` 依次执行 ESLint、TypeScript、单元测试、界面测试、生产构建与 Prettier 检查。
 
-| 命令                           | 用途                                   |
-| ------------------------------ | -------------------------------------- |
-| `npm run dev`                  | 启动本地开发服务                       |
-| `npm run test`                 | 运行解析器、服务、存储与界面测试       |
-| `npm run typecheck`            | 检查 TypeScript 类型                   |
-| `npm run build`                | 生成生产文件                           |
-| `npm run package:portable:win` | 构建 Windows x64 便携包和 SHA-256 文件 |
+| 命令                           | 用途                               |
+| ------------------------------ | ---------------------------------- |
+| `npm run dev`                  | 启动本地开发服务                   |
+| `npm run test`                 | 运行解析器、服务、存储与界面测试   |
+| `npm run typecheck`            | 检查 TypeScript 类型               |
+| `npm run build`                | 生成生产文件                       |
+| `npm run package:portable:win` | 构建 Windows 安装包和 SHA-256 文件 |
 
 更多信息见 [架构说明](./docs/ARCHITECTURE.md)、[V1.x 迭代与验收](./docs/V1.x-iterations.md)、[贡献指南](./CONTRIBUTING.md)与[安全策略](./SECURITY.md)。
 
 ## 当前范围
 
-v1.4.0 已正式发布。独立书籍资料库、SQLite、阅读洞察和 AI 对话仍属[后续开发规划](./Kindle%20Cards%20后续开发项目计划书.md)，不包含在当前版中。封面补齐不绕过 DRM；没有可读封面时可手动上传。
-
-发布验证包括 34 项 Node 测试、15 项界面与存储测试及 Windows 便携包检查。精确传输中拔出按用户要求豁免，未记为测试通过；详见[验收说明](./docs/V1.4-acceptance.md)。
+详见 [1.5.0 发布说明](docs/release-1.5.0.md)。
 
 ## 许可证
 

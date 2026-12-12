@@ -78,12 +78,15 @@ export function getQuoteScale(text: string) {
 }
 
 export function compactTitle(title: string) {
-  return (
-    title
-      .replace(/（.*?）|\(.*?\)/g, "")
-      .replace(/[\u2014-]+.*$/g, "")
-      .trim() || title
-  );
+  const clean = title
+    .replace(/\s+[(（](?:z-library|z-lib|1lib)[^)]*$/i, "")
+    .replace(/\s*【.*$/u, "")
+    .replace(/\s+=\s+.*$/u, "")
+    .replace(/\s+[（(].*$/u, "")
+    .replace(/[（(](?:全新|全文|套装|精选|共\d+本|增订|诺奖|理想国).*$/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean || title;
 }
 
 export function getRecentCutoff(memos: Memo[]) {
