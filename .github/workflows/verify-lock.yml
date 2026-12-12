@@ -1,0 +1,17 @@
+name: Verify lock fixes
+on:
+  push:
+    branches: [verify/lock-150]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          git diff package-lock.json | gzip | base64 | sed 's/^/PATCH_/'
+          npm audit
