@@ -17,7 +17,7 @@ permissions:
 jobs:
   portable-windows:
     if: >-
-      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'release: Kindle Cards v1.5.0'
+      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'release: Kindle Cards v1.5.1'
     runs-on: windows-latest
     timeout-minutes: 20
 
@@ -37,6 +37,9 @@ jobs:
       - name: Run regression suite
         run: npm run check
 
+      - name: Audit dependencies before publishing
+        run: npm audit --audit-level=high
+
       - name: Build Windows installers
         shell: pwsh
         run: ./scripts/build-portable-win.ps1 -Force
@@ -45,7 +48,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || 'v1.5.0' }}
+          RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || 'v1.5.1' }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ("v$version" -ne $env:RELEASE_TAG) { throw "Package and tag differ" }

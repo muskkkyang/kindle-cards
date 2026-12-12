@@ -21,9 +21,9 @@ Kindle Cards brings Kindle highlights, notes, and screenshots into one focused l
 
 > Your reading data stays on your computer. Kindle Cards requires no account or cloud service and includes no analytics, ads, or automatic uploads.
 
-## v1.5.0 stable release
+## v1.5.1 stable release
 
-[Full installer](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Setup-1.5.0.exe) · [Compact update](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Update-1.5.0.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.0)
+[Full installer](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Setup-1.5.1.exe) · [Compact update](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Update-1.5.1.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.1)
 
 Start on **My Bookshelf**, search by title or author, switch between grid and list views, and open a book to browse its highlights and create cards. Highlights and screenshots also have dedicated navigation entries. The shelf represents books in imported highlights, rather than a complete inventory of the device.
 
@@ -136,7 +136,7 @@ See the [architecture](./docs/ARCHITECTURE.md), [V1.x iteration and acceptance n
 
 ## Current scope
 
-See the [1.5.0 release notes](docs/release-1.5.0.md) for backup, migration and compatibility details.
+See the [1.5.1 release notes](docs/release-1.5.1.md) for backup, migration and compatibility details.
 
 ## License
 

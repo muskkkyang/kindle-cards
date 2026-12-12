@@ -2,6 +2,10 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 和 [Semantic Versioning](https://semver.org/)。
 
+## 1.5.1
+
+- 更新 fast-xml-parser、cross-spawn 和 minimatch 等依赖，发布前强制运行依赖审计。
+
 ## [1.5.0] - 2026-12-13
 
 - 摘录与设置改用本机 SQLite，桌面快捷方式打开最新可用的已安装版本。

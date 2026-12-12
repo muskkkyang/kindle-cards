@@ -21,9 +21,9 @@ Kindle Cards 把分散的 Kindle 划线、笔记和截图收进一条清晰的�
 
 > 阅读数据留在自己的电脑里。应用不要求登录，不依赖云服务，也不包含遥测、广告或自动上传逻辑。
 
-## v1.5.0 正式版
+## v1.5.1 正式版
 
-[完整安装包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Setup-1.5.0.exe) · [轻量升级包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.0/KindleCards-Update-1.5.0.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.0)
+[完整安装包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Setup-1.5.1.exe) · [轻量升级包](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Update-1.5.1.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.1)
 
 打开应用先进入“我的书架”，可按书名、作者搜索，在网格和列表间切换，再从一本书进入对应摘录与卡片创作。“全部摘录”和“截图”保留独立入口。当前书架展示已导入摘录中的书籍，并非设备全部藏书清单。
 
@@ -140,7 +140,7 @@ npm run check
 
 ## 当前范围
 
-详见 [1.5.0 发布说明](docs/release-1.5.0.md)。
+详见 [1.5.1 发布说明](docs/release-1.5.1.md)。
 
 ## 许可证
 
