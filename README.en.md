@@ -15,19 +15,26 @@
   </p>
 </div>
 
+## v1.5.1 stable release · Windows x64
+
+[New installation · 30.92 MB](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Setup-1.5.1.exe) · [Update · 1.74 MB](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Update-1.5.1.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.1)
+
+Choose **Setup** for a new installation. On 1.4 or 1.5, export a full ZIP backup first, then run **Update**. Use Setup if the runtime does not match. Both installers are offline and unsigned. Compare PowerShell’s `Get-FileHash filename.exe` output with the corresponding SHA-256 file.
+
+## What changed
+
+- **Highlights** — Consecutive drafts are grouped by location and time. Check 原始记录 (original records) when in doubt. Chinese location numbers, highlights across pages and separate notes on one page are supported.
+- **Library** — Local SQLite storage keeps highlights and settings available across ports for the same desktop library. Preview a restore before applying it. A snapshot is saved before writing.
+- **Reading and cards** — Revised bookshelf and highlight layouts, nine local font choices including 京華老宋体, LXGW WenKai and 朱雀仿宋, and split batch exports with failure reporting. Install fonts separately or use the fallback.
+- **1.5.1 patch** — Updated the XML parser and development dependencies and added a pre-release dependency audit.
+
 ![Kindle Cards bookshelf home with sample data](./docs/images/20261024-shelf-desktop.png)
 
 Kindle Cards brings Kindle highlights, notes, and screenshots into one focused local workflow. Connect a device or import a file, search and refine the material, then export portable text, polished PNG cards, or a batch ZIP.
 
 > Your reading data stays on your computer. Kindle Cards requires no account or cloud service and includes no analytics, ads, or automatic uploads.
 
-## v1.5.1 stable release
-
-[Full installer](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Setup-1.5.1.exe) · [Compact update](https://github.com/muskkkyang/kindle-cards/releases/download/v1.5.1/KindleCards-Update-1.5.1.exe) · [SHA-256](https://github.com/muskkkyang/kindle-cards/releases/tag/v1.5.1)
-
 Start on **My Bookshelf**, search by title or author, switch between grid and list views, and open a book to browse its highlights and create cards. Highlights and screenshots also have dedicated navigation entries. The shelf represents books in imported highlights, rather than a complete inventory of the device.
-
-This release fixes cropped screenshot thumbnails, compressed covers in the compact shelf, receipt spacing on phone and landscape cards, and unreferenced images bloating backups. Covers retain their proportions, with titles and authors laid out separately.
 
 ## From highlight to card
 
@@ -48,7 +55,7 @@ Kindle Cards v1.4.0 fills missing bookshelf covers from readable EPUB, MOBI, AZW
 | Search locally, filter by tags, edit, and autosave                                           | Reading landscape, 1:1, 3:4, wide, and full-screen 9:16 sizes |
 | Deduplicate screenshots by content and retain edit history                                   | Single PNG and batch ZIP export                               |
 
-### A complete mobile workspace
+### Narrow layouts and phone-sized cards
 
 | Library                                                                                  | Full-screen receipt card                                                                            |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -62,16 +69,18 @@ Kindle Cards discovers PNG/JPEG images in the Kindle root, `screenshots`, and `d
 
 - Portrait and landscape thumbnails show the complete image. Originals remain intact; cropping and captions are non-destructive edits.
 - Windows OCR uses installed system languages. Results remain editable before they are copied or added to a card.
-- Originals and additive edit revisions live in `data/screenshots/`; `KINDLE_CARDS_DATA_DIR` can point new assets elsewhere.
+- When running from source, originals and additive edit revisions live in `data/screenshots/`; `KINDLE_CARDS_DATA_DIR` can point new assets elsewhere.
 - Manual imports accept images up to 20 MB, and OCR always reads the complete original.
 
 ## Quick start
 
-### Windows installation
+### After installation
 
-Run **KindleCards-Update** on an existing installation or **KindleCards-Setup** on a new computer. Choose one file. After installation, use the Kindle Cards desktop icon. The compact installer requires a matching SHA-256 verified runtime. Neither installer downloads components.
+1. The desktop shortcut opens the latest usable installed version. Download updates manually.
+2. Follow the prompt in the original browser to copy older highlights. For an empty shelf or missing images, select the full ZIP under 备份与恢复 (Backup and restore).
+3. Review the preview before restoring. Local records win on matching IDs. Keep the previous folder until you have checked highlights, comments and screenshots.
 
-Export a complete backup from 1.4 first. Restore that ZIP if your new bookshelf is empty. Desktop versions share the library in Programs/Kindle Cards/DesktopApp/library/screenshots under %LOCALAPPDATA%.
+Desktop library · `%LOCALAPPDATA%/Programs/Kindle Cards/DesktopApp/library/screenshots`
 
 ### Run from source
 
@@ -120,6 +129,7 @@ Browser-local storage alone is not a backup. Export a complete backup before an 
 ```powershell
 npm ci
 npm run check
+npm audit --audit-level=high
 ```
 
 The quality gate runs ESLint, TypeScript, unit tests, UI tests, a production build, and Prettier verification.
@@ -134,7 +144,7 @@ The quality gate runs ESLint, TypeScript, unit tests, UI tests, a production bui
 
 See the [architecture](./docs/ARCHITECTURE.md), [V1.x iteration and acceptance notes](./docs/V1.x-iterations.md), [contributing guide](./CONTRIBUTING.md), and [security policy](./SECURITY.md) for details.
 
-## Current scope
+## Release notes
 
 See the [1.5.1 release notes](docs/release-1.5.1.md) for backup, migration and compatibility details.
 
