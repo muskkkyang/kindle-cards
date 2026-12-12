@@ -1,3 +1,4 @@
+import { openVault, vaultRouter } from "./src/lib/vault.mjs";
 import { mediaRouter } from "./src/lib/mediaStore.mjs";
 import { kindleCoverRouter } from "./src/lib/kindleCovers.mjs";
 import express from "express";
@@ -101,6 +102,7 @@ export async function readKindleClippings() {
   return readMtpKindleClippings();
 }
 
+let parsedCache;
 function createClippingsPayload(text, source, transport) {
   const revision = createHash("sha256").update(text).digest("hex");
   return {
@@ -108,7 +110,10 @@ function createClippingsPayload(text, source, transport) {
     transport,
     revision,
     importedAt: new Date().toISOString(),
-    memos: parseKindleClippings(text),
+    memos: (parsedCache?.revision === revision
+      ? parsedCache
+      : (parsedCache = { revision, memos: parseKindleClippings(text) })
+    ).memos,
   };
 }
 
@@ -198,6 +203,8 @@ export function createApiApp({
     next();
   });
 
+  const vault = openVault(path.resolve(screenshotDirectory));
+  app.use("/api/vault", vaultRouter(vault));
   app.get("/api/health", (_request, response) => {
     response.json({
       ok: true,
@@ -268,6 +275,7 @@ export function createApiApp({
   app.use(
     "/api/backup",
     backupRouter({
+      vault,
       screenshotDirectory: path.resolve(screenshotDirectory),
       appVersion: packageJson.version,
     }),
